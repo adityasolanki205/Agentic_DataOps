@@ -698,7 +698,27 @@ The incident table used for the demonstration contains these fields:
 | `priority` | `STRING` | Incident priority (`1 - Critical`, `2 - High`, `3 - Moderate`, `4 - Low`) | `2 - High` |
 | `short_description` | `STRING` | Short description of the incident | `Issue related to software in Cloud Infrastructure` |
 
-Confirm the actual BigQuery schema and data types in your environment before running queries. In particular, ensure `closed_date` is stored as a timestamp or is safely converted to one in SQL.
+Confirm the actual BigQuery schema and data types in your environment before running queries. In particular, ensure `opened_date` and `closed_date` are stored as `TIMESTAMP` (the agent queries pass `TIMESTAMP` parameters and use `TIMESTAMP_DIFF`), `closed_date` is nullable (`NULL` for open incidents), and `status` uses `'Closed'` for resolved tickets and `'New'`, `'In Progress'`, or `'On Hold'` for open tickets.
+
+### BigQuery Table DDL
+
+Run the following SQL statement in the BigQuery Console (or via `bq query --use_legacy_sql=false`) to create a matching `servicenow_itsm.incidents` table:
+
+```sql
+CREATE TABLE IF NOT EXISTS `YOUR_PROJECT_ID.servicenow_itsm.incidents` (
+  incident_id STRING OPTIONS(description="Unique incident identifier, e.g., INC0001245"),
+  opened_date TIMESTAMP OPTIONS(description="Timestamp when the incident was opened"),
+  closed_date TIMESTAMP OPTIONS(description="Timestamp when the incident was closed; NULL for open incidents"),
+  status STRING OPTIONS(description="Incident status: New, In Progress, On Hold, or Closed"),
+  assignment_group STRING OPTIONS(description="Team responsible for the incident"),
+  assignee STRING OPTIONS(description="Person assigned to the incident"),
+  category STRING OPTIONS(description="Incident category: Hardware, Software, Network, Database, Security"),
+  priority STRING OPTIONS(description="Incident priority: 1 - Critical, 2 - High, 3 - Moderate, 4 - Low"),
+  short_description STRING OPTIONS(description="Short description of the incident")
+);
+```
+
+You can override the target project, dataset, and table names via the `BQ_PROJECT_ID`, `BQ_DATASET_ID` (default: `servicenow_itsm`), and `BQ_TABLE_ID` (default: `incidents`) environment variables.
 
 ---
 
@@ -913,6 +933,8 @@ Create the BigQuery dataset:
 ```bash
 bq --location=US mk --dataset YOUR_PROJECT_ID:servicenow_itsm
 ```
+
+Next, create the `incidents` table in BigQuery using the `CREATE TABLE` DDL in the [Data Model & Schema](#data-model) section (or let `scripts/generate_servicenow_data.py` create and populate it automatically in the next step).
 
 ### 3. Ingesting Synthetic Incident Data
 Run the included data generator script to populate the dataset with 10,000 incident tickets:
